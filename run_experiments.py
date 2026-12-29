@@ -121,6 +121,7 @@ def main() -> None:
         help="Directory to write plots and JSON summaries (default: results).",
     )
     parser.add_argument("--include-layered", action="store_true", help="Matched all-scheme layered comparison.")
+    parser.add_argument("--include-rolling", action="store_true", help="Also compare the rolling-calendar extension (implies --include-layered).")
     parser.add_argument("--quality-levels", type=int, default=3, help="Common quality levels in layered comparison.")
     parser.add_argument("--cache-gb", type=float, default=100.0, help="Cache capacity in GiB.")
     parser.add_argument("--layered-alpha", type=float, default=2.66)
@@ -128,6 +129,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.runs < 1 or args.duration <= 0 or args.quality_levels < 2 or args.cache_gb < 0:
         parser.error("Invalid run count, duration, quality levels or cache size")
+    if args.include_rolling:
+        args.include_layered = True
+        if args.outdir == "results":
+            args.outdir = "results_rolling"
     if args.include_layered and args.outdir == "results":
         args.outdir = "results_layered"
 
@@ -138,6 +143,8 @@ def main() -> None:
     if args.include_layered:
         base_cfg = base_cfg.clone(prefix_comparison=True, num_quality_levels=args.quality_levels)
         comparison_schemes = (*SCHEME_ORDER, Scheme.LAYERED_BUFF)
+        if args.include_rolling:
+            comparison_schemes += (Scheme.LAYERED_ROLLING,)
         if "all" in args.fig:
             figs = {"5", "6", "9"}
         elif figs & {"7", "8"}:

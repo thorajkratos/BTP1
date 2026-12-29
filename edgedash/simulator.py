@@ -15,6 +15,7 @@ from .client import DashClient
 from .config import Scheme, SimulationConfig
 from .models import VideoCatalog
 from .layered import LayeredDashClient, LayeredEdgeDASHAP
+from .rolling import RollingAP
 
 
 @dataclass(frozen=True)
@@ -55,7 +56,7 @@ class ScenarioSummary:
 
 def run_single_simulation(config: SimulationConfig) -> RunMetrics:
     """Execute one simulation run of length config.sim_duration_s."""
-    if config.scheme == Scheme.LAYERED_BUFF:
+    if config.scheme in (Scheme.LAYERED_BUFF, Scheme.LAYERED_ROLLING):
         config = config.clone(prefix_comparison=True)
     rng = np.random.default_rng(config.seed)
 
@@ -84,7 +85,7 @@ def run_single_simulation(config: SimulationConfig) -> RunMetrics:
         else:
             start_s = 0.0
         clients.append(
-            (LayeredDashClient if config.scheme == Scheme.LAYERED_BUFF else DashClient)(
+            (LayeredDashClient if config.scheme in (Scheme.LAYERED_BUFF, Scheme.LAYERED_ROLLING) else DashClient)(
                 client_id=i,
                 video=video,
                 capacity_bps=capacities_bps[i],
@@ -94,7 +95,7 @@ def run_single_simulation(config: SimulationConfig) -> RunMetrics:
             )
         )
 
-    ap_class = LayeredEdgeDASHAP if config.scheme == Scheme.LAYERED_BUFF else EdgeDASHAP
+    ap_class = {Scheme.LAYERED_BUFF: LayeredEdgeDASHAP, Scheme.LAYERED_ROLLING: RollingAP}.get(config.scheme, EdgeDASHAP)
     ap = ap_class(config=config, catalog=catalog, clients=clients)
 
     rai = config.rai_s

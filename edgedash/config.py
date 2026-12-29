@@ -16,6 +16,7 @@ class Scheme(str, Enum):
     CPH = "CPH"
     BUFF = "BUFF"
     LAYERED_BUFF = "LAYERED-BUFF"
+    LAYERED_ROLLING = "LAYERED-ROLLING"
 
 
 @dataclass

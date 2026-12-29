@@ -32,6 +32,7 @@ def number(x):
 class Batch:
     """Scale rational service times to integer ticks for exact deadline checks."""
     def __init__(self, data):
+        self.rolling = bool(data.get("rolling", False))
         self.gamma = number(data["gamma"])
         self.alpha = float(data.get("alpha", 2.66))
         self.price = float(data.get("lambda_b", 0.05))
@@ -57,12 +58,19 @@ class Batch:
             hits = self.hits[g] = set(row.get("cached", []))
             if not s or min(s) <= 0 or not hits <= set(range(len(s))):
                 raise ValueError("Invalid object sizes or cache indices")
-            self.utility[g] = tuple(log(x/s[0]) for x in accumulate(s))
+            quality = tuple(map(number,row.get("bitrates",tuple(accumulate(s)))))
+            if len(quality)!=len(s) or min(quality)<=0:
+                raise ValueError("Invalid quality metadata")
+            self.utility[g] = tuple(log(x/quality[0]) for x in quality)
         fetch = {(g,k): s/self.gamma for g, ss in self.sizes.items()
                  for k,s in enumerate(ss) if k not in self.hits[g]}
         wifi = [tuple(s/c[i] for s in self.sizes[g]) for i,g in enumerate(self.group)]
-        times = list(buffers) + list(fetch.values()) + [x for row in wifi for x in row]
+        h0, t0 = map(number, data.get("offsets", (0,0)))
+        releases = {obj: number(t) for obj,t in data.get("releases", {}).items()}
+        times = list(buffers) + list(fetch.values()) + [x for row in wifi for x in row] + [h0,t0] + list(releases.values())
         self.scale = lcm(*(x.denominator for x in times))
+        self.H0, self.T0 = int(h0*self.scale),int(t0*self.scale)
+        self.releases = {obj:int(t*self.scale) for obj,t in releases.items()}
         self.B = tuple(int(x*self.scale) for x in buffers)
         self.h = {obj: int(x*self.scale) for obj,x in fetch.items()}
         self.p = [tuple(int(x*self.scale) for x in row) for row in wifi]
@@ -71,10 +79,10 @@ class Batch:
 def base_schedule(b, *, shortest_first=False):
     """Fetch missing bases by group EDF; send ready bases by EDF or shortest service."""
     bh, dl, releases, ready = [], [], [], []
-    H = T = 0
+    H, T = b.H0, b.T0
     groups = sorted(b.members, key=lambda g: min(b.B[i] for i in b.members[g]))
     for g in groups:
-        release = 0
+        release = b.releases.get((g,0),0)
         if (g,0) in b.h:
             release = H + b.h[g,0]
             bh.append((g,0,H,release))
@@ -118,7 +126,7 @@ def moore_hodgson(b, eligible, k, start):
 def group_candidate(b, g, k, eligible, H, T):
     """Evaluate one group at current shared calendar ends; no commitments."""
     new_h = H + b.h.get((g,k),0)
-    start = max(T, new_h)
+    start = max(T, new_h if (g,k) in b.h or not b.rolling else b.releases.get((g,k),0))
     users = moore_hodgson(b, eligible, k, start)
     if not users:
         return None
@@ -168,7 +176,7 @@ def schedule(b):
             # appended later would contradict that maximality.
             del pending[g]
     stall = sum(max(0,base[i]-b.B[i]) for i in b.users)/b.scale
-    traffic = float(b.gamma*H/b.scale)
+    traffic = float(sum(b.sizes[g][k] for g,k,_,_ in bh))
     value = sum(b.utility[g][levels[i]] for i,g in enumerate(b.group))
     return dict(bh=bh,dl=dl,levels=levels,stall=stall,traffic=traffic,
                 score=value-b.alpha*stall-b.price*traffic)
@@ -181,7 +189,7 @@ def validate(b, plan):
             raise ValueError(message)
 
     ready = {}
-    last = 0
+    last = b.H0
     for g,k,start,end in plan["bh"]:
         obj = g,k
         check(obj in b.h and obj not in ready, "Redundant fetch")
@@ -190,13 +198,15 @@ def validate(b, plan):
         last = end
     level = [-1]*b.n
     need = set()
-    last = stall = 0
+    last, stall = b.T0, 0
     for pos,(i,k,start,end) in enumerate(plan["dl"]):
         g = b.group[i]
         check(start >= last and end-start == b.p[i][k], "Wi-Fi overlap or duration")
         check(k == level[i]+1, "Invalid dependency")
         check((pos < b.n) == (k == 0), "Base priority")
-        if k not in b.hits[g]:
+        if k in b.hits[g]:
+            check(b.releases.get((g,k),0) <= start, "In-flight layer not ready")
+        else:
             need.add((g,k))
             check((g,k) in ready and ready[g,k] <= start, "Layer not ready")
         if k:
@@ -209,7 +219,7 @@ def validate(b, plan):
     traffic = float(sum(b.sizes[g][k] for g,k in need))
     check(isclose(traffic,plan["traffic"]), "Traffic mismatch")
     check(isclose(stall/b.scale,plan["stall"]), "Stall mismatch")
-    q = sum(log(sum(b.sizes[g][:level[i]+1])/b.sizes[g][0])
+    q = sum(b.utility[g][level[i]]
             for i,g in enumerate(b.group))
     check(isclose(q-b.alpha*stall/b.scale-b.price*traffic,plan["score"],
                   abs_tol=1e-9), "Score mismatch")

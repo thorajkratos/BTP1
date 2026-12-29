@@ -14,6 +14,7 @@ from .simulator import ScenarioSummary
 
 
 SCHEME_STYLE: Dict[Scheme, dict] = {
+    Scheme.LAYERED_ROLLING: {"label": "LAYERED-ROLLING", "color": "#146b3a", "marker": "X", "linestyle": "--"},
     Scheme.LAYERED_BUFF: {"label": "LAYERED-BUFF", "color": "#1f4e99", "marker": "P", "linestyle": "--"},
     Scheme.BUFF: {"label": "BUFF", "color": "#8e44ad", "marker": "o", "linestyle": "-"},
     Scheme.CPH: {"label": "CPH", "color": "#16a085", "marker": "s", "linestyle": "-"},
@@ -42,7 +43,7 @@ def _plot_metric_panel(
     categorical_x: bool = False,
 ) -> None:
     x_plot = list(range(len(x_values))) if categorical_x else list(x_values)
-    for scheme in (*SCHEME_ORDER, Scheme.LAYERED_BUFF):
+    for scheme in (*SCHEME_ORDER, Scheme.LAYERED_BUFF, Scheme.LAYERED_ROLLING):
         if scheme not in results_by_scheme:
             continue
         summaries = results_by_scheme[scheme]

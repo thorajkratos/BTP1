@@ -106,3 +106,51 @@ Figures 5, 6, and 9 sweep user count, backhaul capacity, and catalog size,
 respectively. The saved JSON has all seven metrics. Figure 7 (cache weight)
 and Figure 8 (quality tolerance) are original-scheme studies and remain
 available without the layered flag.
+
+## Experimental correction: rolling calendars
+
+The original Layered BUFF implementation waited until both calendars finished
+and then until the next RAI, even if one link was idle and requests were queued.
+At N=10, BH=20 Mbps, 20 seeds 42–61 and 150 s, a sampled audit found
+111.7 seconds with an outstanding batch and queued requests, including
+22.95 seconds with no outstanding backhaul transfer. The latter is a
+RAI-sampled indicator, not an exact busy-time integral.
+
+An experimental scheme, LAYERED-ROLLING, is available on this branch. It
+appends a new batch to the independently reserved backhaul and Wi-Fi
+calendars when one link becomes free. It carries forward the existing
+calendar offsets and in-flight object release times; it admits at most
+one undelivered base per client. It keeps all mandatory bases and checks
+every selected enhancement deadline against the current playable buffer.
+Existing assignments are not preempted; a new urgent base can still wait
+behind previously committed enhancements. Cache and in-flight reuse are
+distinguished, and cached enhancements need not wait for unrelated fetches.
+Quality utility uses the model's nominal bitrate ratio, not the variable
+actual size ratio. Rates and sizes are still deterministic and known.
+The original Layered BUFF remains selectable for reproducibility.
+
+```bash
+python -m unittest discover -s tests -v
+python extension/layered_buff_lru.py --self-test
+python run_experiments.py --include-rolling --fig 5 6 9 --runs 20 --duration 150 --outdir results_rolling
+```
+
+This compares seven schemes (including the previous and experimental
+layered variants). In the default 10-user, 20-Mbps condition, the older
+layered scheme produced 2276 kbps at 71.79% backhaul use. Restarting at
+exact batch completion alone produced 2680 kbps at 81.78% utilization.
+The rolling correction, including nominal utility, produced 3421 kbps
+at 99.64% utilization and 32.9% cache-bit hit ratio. Original BUFF was
+3561 kbps, 98.44% and 24.06%, respectively. The corrected algorithm is
+not universally better and is not an optimality claim; its stalling
+ratio was 0.809% vs 0.795% for BUFF. Results are synthetic, not real SVC.
+
+The preliminary three-level common ladder is 100, 1224.745, 15000 kbps:
+the largest enhancement requires about 27.55 Mbit for a two-second chunk
+before VBR variation. This coarse ladder is a major limitation for
+quality comparisons and contributes to abrupt quality switches. Use
+--quality-levels 19 for another matched experiment, not to replace
+the three-layer result or cherry-pick an improvement. The fixed base
+calendar also means the stall weight alpha does not affect the greedy
+enhancement choices. Do not claim that changing alpha tunes stalling;
+a future rolling/base-aware planner is needed to optimize future stalls.
