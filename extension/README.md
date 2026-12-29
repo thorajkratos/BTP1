@@ -41,3 +41,68 @@ The local Moore–Hodgson result is optimal under its fixed common-start, equal-
 This is a standalone synthetic prototype, not yet integrated into `edgedash/simulator.py`. It assumes exact layer sizes, constant rates, independent serial backhaul/downlink calendars, one request per user in a batch, no overlapping batches, and sufficient temporary staging capacity. It does not yet model continuous playback, buffer-capacity admission, explicit maximum requested quality, variable rates or measured wastage. The deterministic model predicts zero wastage; the research objective retains that term for later experiments. The uncapped prototype reproduces the presentation example without exceeding its targets.
 
 Next: integrate the extension with the original simulator, compare all baseline schemes under matched conditions, and calibrate the penalty weights. See the presentation for references, equations and the complexity derivation.
+
+## Integrated simulator comparison
+
+The standalone validated scheduler is now also available as `LAYERED-BUFF`
+inside the existing EdgeDASH simulator. No change to the original `main`
+branch is required.
+
+From the repository root (Python 3.10+):
+
+```bash
+python -m pip install numpy scipy matplotlib
+python -m unittest discover -s tests -v
+python extension/layered_buff_lru.py --self-test
+python run_experiments.py --include-layered --fig 5 6 9 --runs 3 --duration 60 --outdir results_layered_smoke
+python run_experiments.py --include-layered --fig 5 6 9 --runs 20 --duration 150 --outdir results_layered
+```
+
+The CLI generates PNG plots, JSON metric summaries (means, standard deviations,
+95% confidence intervals), and run_config.json. The original CLI without
+`--include-layered` still runs the five original schemes, with the original
+19-level ladder and defaults.
+
+### Comparison assumptions
+
+- Same seeded catalog, user arrivals, channel capacities, video popularity,
+  playback timing and cache byte budget across all six schemes; independent
+  cache state per run. The default comparison uses three cumulative qualities
+  (one base and two enhancement layers); use `--quality-levels 19` for a
+  separate 19-level comparison. All schemes receive the same monotonic VBR
+  cumulative sizes and conservative buffer-reservation request rule.
+- These are synthetic scalable layers obtained by subtracting adjacent
+  cumulative representation sizes; they are not actual SVC encodes. The
+  layered scheduler knows the exact object sizes (assumed metadata), while
+  baseline quality selection uses average sizes as in the existing simulator.
+- Layered BUFF processes one FIFO segment per client per batch, with a shared
+  serial backhaul and a shared serial Wi-Fi calendar. Both may overlap.
+  A batch starts only at an RAI boundary when the previous batch has completed.
+  This conservative scheduling can introduce idle time and affect performance.
+- Missing objects are fetched once per group per batch; cached layer objects
+  are pinned in temporary serving storage for that batch. Persistent cache
+  insertion and LRU eviction occur at fetch completion. `--cache-gb` varies
+  the cache byte budget in GiB; default 100 GiB. The base layer is mandatory;
+  enhancements must complete before the segment playback deadline.
+- The prototype assumes constant rates, known sizes and negligible decode cost.
+  No late enhancement is deliberately scheduled, so a separate realized
+  waste penalty is not evaluated. The current scheduler uses fixed base
+  decisions, then greedy positive quality gain less traffic cost; it is not
+  a global optimizer. Penalty defaults alpha=2.66 and lambda_b=0.05 per Mbit
+  are configurable with `--layered-alpha` and `--layered-lambda-b`.
+- The reported average bitrate, cache-bit hit ratio, stalling, startup latency,
+  instability, backhaul utilization and overwritten request quality use the
+  original simulator's metric conventions. Upgrades update the existing
+  segment record, not its playout duration. A base delivered before the
+  simulation end is counted at the highest layer actually received.
+- These are new controlled simulations, not digitized published curves or
+  independent reproductions of exact paper values. A different quality ladder
+  makes old results unsuitable for direct overlay. Do not claim improvement
+  without inspecting the results and their uncertainty.
+
+### Experiment outputs
+
+Figures 5, 6, and 9 sweep user count, backhaul capacity, and catalog size,
+respectively. The saved JSON has all seven metrics. Figure 7 (cache weight)
+and Figure 8 (quality tolerance) are original-scheme studies and remain
+available without the layered flag.

@@ -95,7 +95,7 @@ class DashClient:
         while True:
             # Do not generate new requests if buffer + in-flight chunks would fill B_max.
             projected_buffer_s = self.buffer_s + self.in_flight_count * tau
-            if projected_buffer_s >= self.config.b_max_s - 1e-9:
+            if (self.config.prefix_comparison and projected_buffer_s + tau > self.config.b_max_s + 1e-9) or projected_buffer_s >= self.config.b_max_s - 1e-9:
                 break
 
             # Cap concurrent in-flight requests (max 3 in steady state; allow up to 2 at startup

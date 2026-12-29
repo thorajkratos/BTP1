@@ -141,6 +141,11 @@ class VideoCatalog:
                 vbr_std_fraction=self.config.vbr_std_fraction,
                 rng=v_rng,
             )
+            if self.config.prefix_comparison:
+                # Common cumulative prefix sizes; enforce positive enhancement sizes.
+                a = video.actual_chunk_sizes_bits
+                for k in range(1, video.num_qualities):
+                    a[:, k] = np.maximum(a[:, k], a[:, k-1] + 1.0)
             self._videos[video_id] = video
         return video
 

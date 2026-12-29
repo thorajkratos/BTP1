@@ -1,0 +1,62 @@
+{
+  "arguments": {
+    "fig": [
+      "5",
+      "6",
+      "9"
+    ],
+    "runs": 20,
+    "duration": 150.0,
+    "seed": 42,
+    "outdir": "extension/results/comparison_20runs",
+    "include_layered": true,
+    "quality_levels": 3,
+    "cache_gb": 100.0,
+    "layered_alpha": 2.66,
+    "layered_lambda_b": 0.05
+  },
+  "simulation_config": {
+    "num_clients": 10,
+    "backhaul_capacity_mbps": 20.0,
+    "ap_radius_m": 70.0,
+    "channel_bandwidth_mhz": 40.0,
+    "rai_s": 0.5,
+    "max_dl_airtime": 1.0,
+    "delta_e": 2,
+    "mu_c": 1.3,
+    "b_max_s": 15.0,
+    "b_min_s": 4.0,
+    "phi_min_buffer_s": null,
+    "cph_max_configs": 128,
+    "cache_capacity_bytes": 107374182400.0,
+    "num_videos": 10,
+    "zipf_exponent": 1.2,
+    "chunk_duration_s": 2.0,
+    "video_duration_s": 600.0,
+    "num_quality_levels": 3,
+    "min_bitrate_kbps": 100.0,
+    "max_bitrate_kbps": 15000.0,
+    "vbr_std_fraction": 0.18,
+    "harmonic_window": 5,
+    "max_in_flight": 3,
+    "startup_buffer_chunks": 1,
+    "instability_window": 20,
+    "client_start_spread_s": 30.0,
+    "sim_duration_s": 150.0,
+    "seed": null,
+    "scheme": "CPH",
+    "quality_bitrates_kbps": null,
+    "smooth_u2": true,
+    "prefix_comparison": true,
+    "layered_alpha": 2.66,
+    "layered_lambda_b": 0.05
+  },
+  "schemes": [
+    "BUFF",
+    "CPH",
+    "CPH-EQ",
+    "CLIENT-CACHE",
+    "CLIENT",
+    "LAYERED-BUFF"
+  ]
+}

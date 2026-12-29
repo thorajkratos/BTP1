@@ -120,10 +120,32 @@ def main() -> None:
         default="results",
         help="Directory to write plots and JSON summaries (default: results).",
     )
+    parser.add_argument("--include-layered", action="store_true", help="Matched all-scheme layered comparison.")
+    parser.add_argument("--quality-levels", type=int, default=3, help="Common quality levels in layered comparison.")
+    parser.add_argument("--cache-gb", type=float, default=100.0, help="Cache capacity in GiB.")
+    parser.add_argument("--layered-alpha", type=float, default=2.66)
+    parser.add_argument("--layered-lambda-b", type=float, default=0.05)
     args = parser.parse_args()
+    if args.runs < 1 or args.duration <= 0 or args.quality_levels < 2 or args.cache_gb < 0:
+        parser.error("Invalid run count, duration, quality levels or cache size")
+    if args.include_layered and args.outdir == "results":
+        args.outdir = "results_layered"
 
     figs = {"5", "6", "7", "8", "9"} if "all" in args.fig else set(args.fig)
-    base_cfg = SimulationConfig(sim_duration_s=args.duration)
+    base_cfg = SimulationConfig(sim_duration_s=args.duration, cache_capacity_bytes=args.cache_gb * 1024**3,
+                                layered_alpha=args.layered_alpha, layered_lambda_b=args.layered_lambda_b)
+    comparison_schemes = SCHEME_ORDER
+    if args.include_layered:
+        base_cfg = base_cfg.clone(prefix_comparison=True, num_quality_levels=args.quality_levels)
+        comparison_schemes = (*SCHEME_ORDER, Scheme.LAYERED_BUFF)
+        if "all" in args.fig:
+            figs = {"5", "6", "9"}
+        elif figs & {"7", "8"}:
+            parser.error("Layered comparison supports figs 5, 6 and 9 only")
+    os.makedirs(args.outdir, exist_ok=True)
+    with open(os.path.join(args.outdir, "run_config.json"), "w", encoding="utf-8") as f:
+        json.dump({"arguments": vars(args), "simulation_config": dict(base_cfg.__dict__),
+                   "schemes": [s.value for s in comparison_schemes]}, f, indent=2)
 
     if "5" in figs:
         n_values = [1, 2, 5, 8, 10, 15, 20]
@@ -133,6 +155,7 @@ def main() -> None:
             lambda s, n: base_cfg.clone(scheme=s, num_clients=n),
             num_runs=args.runs,
             base_seed=args.seed,
+            schemes=comparison_schemes,
         )
         plot_fig5_num_clients(n_values, res, os.path.join(args.outdir, "fig5_num_clients.png"))
         _save_json(args.outdir, "fig5_num_clients.json", "num_clients", n_values, res)
@@ -145,6 +168,7 @@ def main() -> None:
             lambda s, bh: base_cfg.clone(scheme=s, backhaul_capacity_mbps=bh / 1000.0),
             num_runs=args.runs,
             base_seed=args.seed,
+            schemes=comparison_schemes,
         )
         plot_fig6_backhaul(bh_kbps_values, res, os.path.join(args.outdir, "fig6_backhaul.png"))
         _save_json(args.outdir, "fig6_backhaul.json", "backhaul_kbps", bh_kbps_values, res)
@@ -157,6 +181,7 @@ def main() -> None:
             lambda s, mu: base_cfg.clone(scheme=s, mu_c=mu),
             num_runs=args.runs,
             base_seed=args.seed,
+            schemes=comparison_schemes,
         )
         plot_fig7_cache_weight(mu_values, res, os.path.join(args.outdir, "fig7_cache_weight.png"))
         _save_json(args.outdir, "fig7_cache_weight.json", "mu_c", mu_values, res)
@@ -169,6 +194,7 @@ def main() -> None:
             lambda s, de: base_cfg.clone(scheme=s, delta_e=de),
             num_runs=args.runs,
             base_seed=args.seed,
+            schemes=comparison_schemes,
         )
         plot_fig8_delta_e(delta_values, res, os.path.join(args.outdir, "fig8_delta_e.png"))
         _save_json(args.outdir, "fig8_delta_e.json", "delta_e", delta_values, res)
@@ -181,6 +207,7 @@ def main() -> None:
             lambda s, v: base_cfg.clone(scheme=s, num_videos=v),
             num_runs=args.runs,
             base_seed=args.seed,
+            schemes=comparison_schemes,
         )
         plot_fig9_num_videos(v_values, res, os.path.join(args.outdir, "fig9_num_videos.png"))
         _save_json(args.outdir, "fig9_num_videos.json", "num_videos", v_values, res)

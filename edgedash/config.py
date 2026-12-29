@@ -15,6 +15,7 @@ class Scheme(str, Enum):
     CPH_EQ = "CPH-EQ"
     CPH = "CPH"
     BUFF = "BUFF"
+    LAYERED_BUFF = "LAYERED-BUFF"
 
 
 @dataclass
@@ -69,6 +70,11 @@ class SimulationConfig:
     # Internal: use smooth log(1 + B_hat) in U_2 to avoid negative-log inversion with mu_c
     # when 0 < B_hat < 1 s. Set False for literal Eq. (3) log(B_hat).
     smooth_u2: bool = True
+
+    # Matched synthetic prefix experiment (all compared schemes share sizes).
+    prefix_comparison: bool = False
+    layered_alpha: float = 2.66
+    layered_lambda_b: float = 0.05  # penalty per Mbit
 
     def backhaul_capacity_bps(self) -> float:
         """Backhaul capacity Gamma_bh in bits per second."""

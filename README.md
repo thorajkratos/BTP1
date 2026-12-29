@@ -51,3 +51,15 @@ python run_experiments.py --fig 6 --runs 50
 ```
 
 Outputs (PNG plots and JSON summaries with mean, 95% CI, and std) are written to `results/`.
+
+### Layered BUFF extension
+On the `layered-edgedash` branch, a matched comparison including the proposed
+group-based layer scheduler can be run with:
+
+```bash
+python run_experiments.py --include-layered --fig 5 6 9 --runs 20 --duration 150 --outdir results_layered
+```
+
+See [extension/README.md](extension/README.md) for assumptions, tests, and
+the interpretation of the generated plots. The original five-scheme CLI
+continues to work without the new flag.
