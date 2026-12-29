@@ -1,0 +1,1275 @@
+% Compile twice using pdfLaTeX (Overleaf: pdfLaTeX).
+% Self-contained 16:9 Beamer presentation; no external images or BibTeX required.
+% Edit the author/institute fields to add all team members and supervisor.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{default}
+\usepackage{amsmath,amssymb,booktabs,array,tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+
+\definecolor{Navy}{HTML}{16354A}
+\definecolor{Teal}{HTML}{00796B}
+\definecolor{Pale}{HTML}{EAF4F2}
+\definecolor{BluePale}{HTML}{EDF3F8}
+\definecolor{Muted}{HTML}{526879}
+\definecolor{Orange}{HTML}{B35318}
+\definecolor{ExA}{HTML}{00796B}
+\definecolor{ExB}{HTML}{326B9E}
+\definecolor{ExC}{HTML}{7863A2}
+\setbeamercolor{normal text}{fg=Navy,bg=white}
+\setbeamercolor{structure}{fg=Teal}
+\setbeamercolor{frametitle}{fg=Navy,bg=white}
+\setbeamercolor{title}{fg=Navy}
+\setbeamercolor{subtitle}{fg=Muted}
+\setbeamercolor{block title}{fg=white,bg=Teal}
+\setbeamercolor{block body}{fg=Navy,bg=Pale}
+\setbeamercolor{alerted text}{fg=Orange}
+\setbeamercolor{footline}{fg=Muted,bg=white}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamerfont{block title}{series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\color{Teal}\small$\blacktriangleright$}
+\setbeamertemplate{itemize subitem}{\color{Teal}\tiny$\bullet$}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{footline}{%
+  \leavevmode\hbox{\begin{beamercolorbox}[wd=.83\paperwidth,ht=2.7ex,dp=1.1ex,leftskip=8mm]{footline}
+    \scriptsize EdgeDASH extension \enspace / \enspace \insertsectionhead
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.17\paperwidth,ht=2.7ex,dp=1.1ex,rightskip=8mm plus 1fil]{footline}
+    \scriptsize\hfill\insertframenumber
+  \end{beamercolorbox}}}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\newcommand{\bh}{\mathrm{bh}}
+\newcommand{\dl}{\mathrm{dl}}
+\newcommand{\stall}{\mathrm{stall}}
+\newcommand{\waste}{\mathrm{waste}}
+\newcommand{\src}[1]{\par\vfill{\scriptsize\color{Muted}Source / justification: #1\par}}
+\newcommand{\highlight}[1]{\textcolor{Teal}{\textbf{#1}}}
+\newcommand{\eqtag}[1]{\tag{#1}}
+\newcommand{\up}[1]{[ #1 ]^+}
+\title{Cache-Aware and Deadline-Aware\\Layered Video Streaming}
+\subtitle{An extension of EdgeDASH}
+\author{Atul Raj Chaudhary}
+\institute{BTP Research Presentation}
+\date{} % Add presentation date if required
+
+\begin{document}
+
+\begin{frame}[plain]
+  \vspace{7mm}
+  {\color{Teal}\rule{18mm}{1.2mm}\par}
+  \vspace{4mm}
+  \titlepage
+\end{frame}
+
+\section{Introduction}
+
+\begin{frame}{Presentation outline}
+\begin{enumerate}
+\item Original EdgeDASH and motivation for the extension
+\item System model: architecture, layered video and caching
+\item Mathematical formulation: delivery, QoE, constraints and objective
+\item Proposed solution: Group-Based Layered BUFF and formal algorithms
+\item Worked numerical example with five users and three groups
+\item Preliminary correctness validation and next steps
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Original EdgeDASH: research overview}
+\small
+\textbf{Problem:} A DASH (Dynamic Adaptive Streaming over HTTP) client chooses a complete chunk quality without knowing what the Wi-Fi access point (AP) has cached.
+\medskip
+
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Network-assisted delivery}
+\begin{itemize}
+\item Clients report buffer and link information.
+\item The AP collects requests and checks its cache.
+\item It may select another acceptable cached quality.
+\item It allocates wireless airtime and fetches missing chunks from the origin.
+\end{itemize}
+\column{.48\textwidth}
+\highlight{Optimization approaches}
+\begin{itemize}
+\item CPH (Compositional Pareto-algebraic Heuristic): quality assignment as a multiple-choice knapsack problem.
+\item BUFF: buffer-aware greedy quality assignment with shared fetch costs.
+\item Aim: higher quality, fewer stalls and efficient cache use.
+\end{itemize}
+\end{columns}
+\begin{block}{Caching policy}
+Complete representations, admit downloaded content, least recently used (LRU) replacement.
+\end{block}
+\src{EdgeDASH [1], Secs. IV--VII, Fig. 2(b), Algorithm 2.}
+\end{frame}
+
+\begin{frame}{Motivation for our extension}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Original EdgeDASH}
+\begin{itemize}
+\item Separate complete quality representations.
+\item A cached lower quality cannot directly form a higher quality.
+\item Network assistance considers cache status and buffer conditions.
+\end{itemize}
+\column{.48\textwidth}
+\highlight{Our proposed extension}
+\begin{itemize}
+\item Scalable video coding (SVC): a base and optional enhancement layers.
+\item Fetch and deliver only the layers needed for the selected quality.
+\item Schedule mandatory bases first; choose enhancements before playback.
+\item Share identical layer downloads across users.
+\end{itemize}
+\end{columns}
+\begin{block}{Research objective}
+Improve quality of experience (QoE) while controlling backhaul data and unused downloaded data.
+\end{block}
+\src{EdgeDASH [1]; SVC streaming [2,3]; layered caching [4].}
+\end{frame}
+
+\section{System model}
+
+\begin{frame}{System model: network architecture}
+\centering
+\begin{tikzpicture}[
+  x=1cm,y=1cm,>=Stealth,
+  module/.style={draw=Teal,fill=Pale,rounded corners=2pt,minimum height=.6cm,
+       align=center,font=\small,text width=2.4cm},
+  ext/.style={draw=Navy,fill=BluePale,rounded corners=2pt,align=center,font=\small},
+  link/.style={->,thick,draw=Navy},
+  ctrl/.style={->,dashed,draw=Teal,thick}]
+\node[ext,minimum width=3.65cm,minimum height=.66cm] (origin) at (0,2.95)
+  {Origin server: layers and metadata};
+\node[module] (bh) at (-1.65,1.47) {Backhaul Scheduler};
+\node[module] (req) at (1.65,1.47) {Request Queue};
+\node[module] (cache) at (-1.65,.27) {Layer-Level Cache};
+\node[module] (sel) at (1.65,.27) {Layer Selection\\Module};
+\node[module, text width=3.1cm] (dl) at (0,-.95) {DL Scheduler / serving queue};
+\node[draw=Muted,rounded corners=3pt,inner sep=5pt,fit=(bh)(req)(cache)(sel)(dl),
+ label={[font=\scriptsize,text=Muted,anchor=south east]north east:Edge server / AP}] (edge) {};
+\node[ext,minimum width=1.7cm,minimum height=.55cm] (u1) at (-2.4,-2.24) {Client 1};
+\node[ext,minimum width=1.7cm,minimum height=.55cm] (u2) at (0,-2.24) {Client 2};
+\node[ext,minimum width=1.7cm,minimum height=.55cm] (un) at (2.4,-2.24) {Client $N$};
+\draw[link] (origin.south) -- ++(0,-.25) -| (bh.north);
+\node[font=\scriptsize,anchor=east] at (-1.78,2.36) {Backhaul};
+\draw[link] (bh) -- (cache);
+\draw[ctrl] (req) -- (sel);
+\draw[ctrl] (sel) -- (cache);
+\draw[ctrl] (sel.west) -- ++(-.27,0) |- (bh.east);
+\draw[link] (cache.south) -- ++(0,-.17) -| ([xshift=-1cm]dl.north);
+\draw[ctrl] (sel.south) -- ++(0,-.17) -| ([xshift=1cm]dl.north);
+\draw[link] (dl.south) -- ++(0,-.25) -| (u1.north);
+\draw[link] (dl.south) -- (u2.north);
+\draw[link] (dl.south) -- ++(0,-.25) -| (un.north);
+\draw[ctrl] (un.east) -- ++(.55,0) |- (req.east);
+\end{tikzpicture}
+\par\smallskip
+{\scriptsize Solid: video data; dashed: control and feedback; $N$: active clients}
+\src{Architecture adapted from EdgeDASH [1], Sec. V-A, Fig. 2(b).}
+\end{frame}
+
+\begin{frame}{System model: functional modules}
+\small
+\begin{tabular}{@{}p{.28\textwidth}p{.66\textwidth}@{}}
+\toprule
+\textbf{Module at the edge/AP} & \textbf{Responsibility}\\
+\midrule
+Request Queue & Receives segment requests and client buffer reports.\\[3pt]
+Layer-Level Cache & Stores individual layers; reports the available objects.\\[3pt]
+Layer Selection Module & Chooses feasible layers using the QoE and traffic objective.\\[3pt]
+Backhaul Scheduler & Fetches missing layers from the origin, once per identical object.\\[3pt]
+Downlink (DL) Scheduler & Stages selected layers in a serving queue and schedules wireless transmission.\\
+\bottomrule
+\end{tabular}
+\medskip
+
+The origin provides encoded layers and metadata. Each client reports its playback buffer and receives the selected layers.
+\src{EdgeDASH [1], Sec. V-A, Fig. 2(b). Content Cache and Quality Selection Module become Layer-Level Cache and Layer Selection Module.}
+\end{frame}
+
+\begin{frame}{System model: layered video and requests}
+\begin{columns}[T,onlytextwidth]
+\column{.44\textwidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+ layer/.style={draw=Navy,minimum width=4.3cm,minimum height=.8cm,align=center,font=\small}]
+\node[layer,fill=Teal!15] (b) at (0,0) {Layer 0: mandatory base};
+\node[layer,fill=Teal!7] (e1) at (0,.86) {Layer 1: enhancement};
+\node[layer,fill=BluePale] (e2) at (0,1.72) {Layer 2: enhancement};
+\draw[-{Stealth},thick,Teal] (e2.east) -- ++(.25,0) |- (e1.east);
+\draw[-{Stealth},thick,Teal] (e1.east) -- ++(.25,0) |- (b.east);
+\end{tikzpicture}
+\smallskip
+
+\small Higher layers require every lower layer.
+\column{.52\textwidth}
+\begin{itemize}
+\item $L=2$ enhancement layers initially; indices $\ell=0,1,2$ give three quality levels.
+\item Each layer is a separate cache object.
+\item $g$ identifies a segment (video ID and segment index); users with that segment form one group.
+\item One missing layer is fetched once per batch and delivered separately to each selected user.
+\end{itemize}
+\end{columns}
+\begin{block}{Playable quality levels}
+Quality 0 needs layer 0; quality 1 needs layers 0 and 1; quality 2 needs all three layers.
+\end{block}
+\src{LBP [2], Eqs. (4), (13); Recayte [4], Sec. III; EdgeDASH [1], Alg. 2.}
+\end{frame}
+
+\begin{frame}{System model: cache management}
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\highlight{Policy inherited from EdgeDASH}
+\begin{itemize}
+\item Start with an empty cache.
+\item Admit each downloaded layer that fits.
+\item If space is insufficient, evict least recently used layers until it fits.
+\item Store layers by video ID, segment index and layer index.
+\end{itemize}
+\column{.47\textwidth}
+\highlight{Example: 5 Mbit capacity}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Order & Cached object & Mbit\\
+\midrule
+Oldest & A, layer 0 & 2\\
+Newest & B, layer 1 & 2\\
+\bottomrule
+\end{tabular}
+\medskip
+
+A new 3 Mbit layer C arrives. Evict A (2 Mbit), insert C; B and C occupy 5 Mbit.
+\end{columns}
+\begin{block}{Within a decision batch}
+Use a snapshot of cache hits. Stage selected hits before eviction; stage fetched layers as they arrive. The temporary serving queue is separate from persistent cache capacity.
+\end{block}
+\src{EdgeDASH [1], Sec. IV, p. 1735; Sec. VIII-A, p. 1741. Layer granularity and batch staging are our adaptations.}
+\end{frame}
+
+\begin{frame}{System model: assumptions and inputs}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Delivery assumptions}
+\begin{itemize}
+\item One next segment per active user in each nonoverlapping batch; no previously pending requests.
+\item Exact layer sizes available as origin metadata (model assumption).
+\item Constant positive link rates per batch.
+\item Backhaul and wireless operate concurrently, each serially and without preemption.
+\item Neglect propagation and decoding delay.
+\end{itemize}
+\column{.48\textwidth}
+\highlight{Input notation}
+\small
+\begin{tabular}{@{}lp{.65\columnwidth}@{}}
+\toprule
+Symbol & Meaning / unit\\
+\midrule
+$N$ & Active users\\
+$i$ & User index\\
+$g(i)$ & Segment group of user $i$\\
+$G$ & Number of active groups\\
+$L$ & Number of enhancement layers\\
+$B_i$ & Initial playable buffer (s)\\
+$\tau_i$ & Segment playback duration (s)\\
+$C_i$ & Full-airtime wireless rate (Mbps)\\
+$\Gamma_{\bh}$ & Backhaul capacity (Mbps)\\
+\bottomrule
+\end{tabular}
+\end{columns}
+\src{EdgeDASH [1], Sec. IV; initial system model and revised deterministic scheduling assumptions.}
+\end{frame}
+
+\section{Mathematical formulation}
+
+\begin{frame}{Mathematical formulation: layer size and bitrate}
+Let $s_{g\ell}>0$ be the size (Mbit) of layer $\ell$ of segment $g$.
+Index $k$ enumerates layers in a cumulative quality level.
+\begin{equation}
+ S_{g\ell}=\sum_{k=0}^{\ell}s_{gk},\qquad
+ q_{i\ell}=\frac{S_{g(i)\ell}}{\tau_i}.
+ \eqtag{1--2}
+\end{equation}
+$S_{g\ell}$: cumulative size (Mbit) through layer $\ell$. $g(i)$ is user $i$'s segment group.\par
+$q_{i\ell}$: cumulative encoded bitrate (Mbps) for user $i$.
+\medskip
+
+\begin{block}{Example}
+Layer sizes $2,1,2$ Mbit and duration $\tau_i=2$ s give cumulative sizes $2,3,5$ Mbit. The three quality bitrates are $1,1.5,2.5$ Mbps.
+\end{block}
+\src{LBP [2], Sec. III: cumulative layers and size--bitrate relation. Equations (1--2) adapt these definitions to a known segment size.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: layer selection and dependency}
+Define binary decision $y_{i\ell}=1$ when user $i$ receives layer $\ell$; otherwise $y_{i\ell}=0$.
+\begin{equation}
+ y_{i0}=1,\qquad y_{i\ell}\le y_{i,\ell-1}\quad(\ell=1,\ldots,L).
+ \eqtag{3}
+\end{equation}
+\begin{columns}[T,onlytextwidth]
+\column{.51\textwidth}
+\highlight{Why the constraints hold}
+\begin{itemize}
+\item The base layer must arrive eventually, even when late.
+\item If $y_{i\ell}=1$, the preceding layer must also equal 1.
+\item Recursively, all lower layers are mandatory for decoding a chosen enhancement.
+\end{itemize}
+\column{.45\textwidth}
+\highlight{Three-layer example}
+\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$y_{i0}$ & $y_{i1}$ & $y_{i2}$ & Valid?\\
+\midrule
+1&0&0&Yes\\
+1&1&0&Yes\\
+1&1&1&Yes\\
+1&0&1&No\\
+0&1&0&No\\
+\bottomrule
+\end{tabular}
+\end{columns}
+\src{LBP [2], Eqs. (4), (13), (15): no-skip base and lower-layer dependencies. Binary selection follows by dividing the layer-size dependency by its positive size.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: cache state and capacity}
+Let $\mathcal V$ denote all segment identities in the catalogue, not just active groups.
+For each $g\in\mathcal V$ and $\ell=0,\ldots,L$:
+\[
+ x_{g\ell}=\begin{cases}
+ 1,&\text{layer is in persistent cache},\\
+ 0,&\text{otherwise}.
+ \end{cases}
+\]
+Let $M$ be the maximum persistent cache capacity (Mbit).
+\begin{equation}
+ \boxed{\sum_{g\in\mathcal V}\sum_{\ell=0}^{L}x_{g\ell}s_{g\ell}\le M.}
+ \eqtag{4}
+\end{equation}
+The left side is the total space occupied by cached layers. LRU enforces this inequality during insertion. Cache state is given at the start of each scheduling batch, not a quality-selection decision variable.
+\src{EdgeDASH [1], Sec. IV, p. 1735, storage inequality; Recayte [4], Eq. (4).}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: missing data}
+The uncached size of the required prefix through layer $\ell$ is
+\begin{equation}
+ R_{g\ell}=\sum_{k=0}^{\ell}(1-x_{gk})s_{gk}.
+ \eqtag{5}
+\end{equation}
+For one candidate layer, define $\delta_{g\ell}$ as the additional origin data needed (Mbit):
+\begin{equation}
+ \delta_{g\ell}=\begin{cases}
+ 0,&\text{layer is available from cache or already committed},\\
+ s_{g\ell},&\text{otherwise}.
+ \end{cases}
+ \eqtag{6}
+\end{equation}
+\begin{block}{Why two definitions?}
+$R_{g\ell}$ counts missing data for a complete quality level. $\delta_{g\ell}$ counts a single new layer; for an uncommitted group-layer pair it equals $(1-x_{g\ell})s_{g\ell}$. Fetch it at most once for all recipients.
+\end{block}
+\src{Recayte [4], Sec. III, Eq. (2), missing-layer term; EdgeDASH [1], Algorithm 2, line 11, duplicate fetch cost.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: delivery time estimates}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Initial fixed-rate model}
+\[
+ r_i=\theta_i C_i
+\]
+\[
+ T^{\mathrm{est}}_{i\ell}
+ =\frac{R_{g(i)\ell}}{\gamma_{g(i)}}+\frac{S_{g(i)\ell}}{r_i}
+ \eqtag{7}
+\]
+\small $\theta_i$: allocated wireless airtime fraction; $r_i$: effective wireless rate (Mbps). $\gamma_g$: allocated group backhaul rate (Mbps). $T^{\mathrm{est}}_{i\ell}$: estimated delivery time (s). Backhaul term is zero if fully cached; otherwise $\gamma_g>0$.
+\column{.48\textwidth}
+\highlight{Revised scheduling model}
+\[
+ p^{\bh}_{g\ell}=\frac{\delta_{g\ell}}{\Gamma_{\bh}},
+ \quad p^{\dl}_{i\ell}=\frac{s_{g(i)\ell}}{C_i}
+ \eqtag{8}
+\]
+\small $p^{\bh}_{g\ell}$: new layer fetch time (s). $p^{\dl}_{i\ell}$: wireless service time (s).
+\medskip
+
+$T_{i\ell}$ is actual planned layer completion time measured from batch start, including waiting.
+\end{columns}
+\begin{block}{Why revise?}
+The initial sum estimates sequential delivery at fixed rates. The algorithm uses actual serial link schedules with overlapping backhaul and wireless.
+\end{block}
+\src{Yin et al. [5], Eq. (1), size/rate; EdgeDASH [1], Sec. VII, Cases I--II.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: buffer and stall time}
+$T_{i0}$ is the time when the mandatory base arrives at user $i$. Define $[z]^+=\max(0,z)$.
+\begin{equation}
+ T_i^{\stall}=[T_{i0}-B_i]^+,
+ \qquad B_i^+=[B_i-T_{i0}]^++\tau_i .
+ \eqtag{9}
+\end{equation}
+$T_i^{\stall}$: rebuffering duration (s). $B_i^+$: playable buffer immediately after the base arrives (s).
+\medskip
+
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Base arrives early}
+\[
+ B_i=3,\quad T_{i0}=2,\quad\tau_i=2
+\]
+No stall; updated buffer is 3 s.
+\column{.48\textwidth}
+\highlight{Base arrives late}
+\[
+ B_i=3,\quad T_{i0}=4,\quad\tau_i=2
+\]
+Stall is 1 s; updated buffer is 2 s.
+\end{columns}
+\src{Yin et al. [5], Eqs. (3), (5), adapted to base completion with no post-download wait; Hosseini et al. [3], Sec. IV.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: utility and QoE}
+Let $\ell_i=\max\{\ell:y_{i\ell}=1\}$ denote the highest selected layer for user $i$.
+Define quality utility at any candidate quality $\ell$:
+\begin{equation}
+ U_{i\ell}=\ln\!\left(\frac{q_{i\ell}}{q_{i0}}\right)
+ =\ln\!\left(\frac{S_{g(i)\ell}}{S_{g(i)0}}\right).
+ \eqtag{10}
+\end{equation}
+The attained quality utility is $U_i=U_{i\ell_i}$.
+\begin{equation}
+ Q_i=U_i-\alpha T_i^{\stall},\qquad \alpha\ge0.
+ \eqtag{11}
+\end{equation}
+$Q_i$: user QoE (dimensionless); $\alpha$: stall penalty ($\mathrm{s}^{-1}$).
+\begin{itemize}
+\item Base-only quality has utility zero relative to the base, but still provides playable video.
+\item The logarithm models diminishing returns in bitrate; the penalty discourages stalls.
+\end{itemize}
+\src{Pensieve [6], Eq. (6), Table 1: logarithmic utility and rebuffer penalty, adapted to one segment and normalization by its base bitrate.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: playback and link constraints}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Playback and buffer feasibility}
+\[
+ y_{i\ell}=1\implies T_{i\ell}\le B_i\quad(\ell\ge1)
+ \eqtag{12}
+\]
+An enhancement must arrive by the original playback deadline $B_i$. The base has no hard deadline and must arrive even if late.
+\[
+ B_i+\tau_i\le B_{\max}
+ \eqtag{13}
+\]
+$B_{\max}$: buffer capacity (s). We admit requests only when enough space is available, a sufficient condition.
+\column{.48\textwidth}
+\highlight{Shared link capacities}
+\[
+ \sum_{g}\gamma_g(t)\le\Gamma_{\bh},\qquad
+ \sum_i\theta_i(t)\le1
+ \eqtag{14}
+\]
+$t$: elapsed time in the batch. For serial links, $\gamma_g(t)$ is either zero or $\Gamma_{\bh}$; $\theta_i(t)$ is 0 or 1.
+\medskip
+
+No overlap on the same link. A layer must be available before wireless transmission; send lower layers first.
+\end{columns}
+\src{LBP [2], Eqs. (14), (17), (19), adapted to the original deadline; EdgeDASH [1], Eqs. (8)--(9), Sec. IV.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: traffic and wastage}
+\small
+Let $\mathcal F$ be the set of distinct initially uncached layer objects selected for delivery.
+\begin{equation}
+ C_{\bh}=\sum_{(g,\ell)\in\mathcal F}s_{g\ell}.
+ \eqtag{15}
+\end{equation}
+$C_{\bh}$: backhaul data (Mbit). Count a shared fetch only once.
+\begin{equation}
+ C_{\waste}=\sum_{i=1}^{N}(D_i-P_i),\qquad 0\le P_i\le D_i.
+ \eqtag{16}
+\end{equation}
+$D_i$: downloaded client data (Mbit). $P_i$: portion actually used in completed playback (Mbit).
+\begin{block}{Current assumption}
+On-time enhancements and continued playback imply predicted $C_{\waste}=0$. Retain the term for uncertain-network experiments; data awaiting playback are not yet wasted.
+\end{block}
+\src{Recayte [4], Eq. (2); EdgeDASH [1], Algorithm 2; Zhang et al. [7], Sec. 3.2, Eq. (3).}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: final objective}
+\begin{block}{Optimization objective}
+\begin{equation}
+ \boxed{\max J=\sum_{i=1}^{N}Q_i
+ -\lambda_b C_{\bh}-\lambda_w C_{\waste}.}
+ \eqtag{17}
+\end{equation}
+\end{block}
+$J$: combined objective. $\lambda_b,\lambda_w\ge0$: backhaul and wastage penalties (per Mbit). The decisions are selected layers $y_{i\ell}$ and transmission schedules.
+\begin{itemize}
+\item Maximize overall user quality and penalize stalling through $Q_i$.
+\item Penalize origin traffic and unused downloaded data.
+\item Respect layer dependencies, deadlines, link capacities and cache capacity.
+\end{itemize}
+\small This is our literature-supported combination, not an equation copied from one paper. We will calibrate the penalty weights experimentally.
+\src{EdgeDASH [1], Eq. (11); Mehrabi et al. [8], joint QoE--traffic optimization; Zhang et al. [7], wastage-aware optimization.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: base scheduling rule}
+Let $\mathcal I_g=\{i:g(i)=g\}$ be the users requesting segment $g$.
+\begin{equation}
+ d_g=\min_{i\in\mathcal I_g}B_i .
+ \eqtag{18}
+\end{equation}
+$d_g$: earliest playback deadline among the users in group $g$ (s).
+\begin{itemize}
+\item Fetch missing base layers in increasing $d_g$ order (one fetch per group).
+\item Send available bases in increasing $B_i$ order (Earliest Deadline First, EDF).
+\item Wait for a base to arrive if none is available. Deliver all bases even if late.
+\end{itemize}
+\begin{block}{Justification}
+The minimum deadline represents the most urgent recipient of a shared base. This is our group-level EDF heuristic, not a proof of minimum total stalling.
+\end{block}
+\src{EdgeDASH [1], Sec. VII, buffer-aware prioritization; classic earliest-due-date ordering [9,10]. Group minimum is our adaptation.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: shared link availability}
+Let $H$ and $T$ be the completion times (s) of the last committed backhaul and wireless transmissions, respectively. Initially both are zero; after base scheduling they record the completed base plan.
+\begin{equation}
+ H'=H+p^{\bh}_{g\ell},\qquad t_{g\ell}=\max(T,H').
+ \eqtag{19}
+\end{equation}
+$H'$: tentative new backhaul completion time. $t_{g\ell}$: earliest start of the group's wireless transmissions.
+\begin{block}{Derivation}
+The new fetch starts when the backhaul is free at $H$. Wireless delivery requires both the fetched data and the free wireless link, so it starts at the later of $H'$ and $T$. A cached layer adds zero fetch time; $H\le T$ after any committed bundle.
+\end{block}
+\src{Derived from two serial link schedules and Eq. (8); related max-of-availability reasoning in EdgeDASH [1], Sec. VII, Case II.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: feasible recipient sets}
+Define $E_{g\ell}=\{i\in\mathcal I_g:\text{highest committed layer of }i=\ell-1\}$ as the eligible users.
+For a tentative subset of $m$ eligible users ordered by increasing $B_i$, write their indices as $i_1,\ldots,i_m$. Then
+\begin{equation}
+ T_{i_j\ell}=t_{g\ell}+\sum_{r=1}^{j}p^{\dl}_{i_r\ell},
+ \qquad T_{i_j\ell}\le B_{i_j}.
+ \eqtag{20}
+\end{equation}
+$j$ is the position of a recipient and $r$ indexes preceding transmissions.
+\medskip
+
+Define $A_{g\ell}\subseteq E_{g\ell}$ as the largest-cardinality feasible subset under (20).
+\begin{block}{Justification}
+All eligible jobs have a common release time $t_{g\ell}$. Shift deadlines by that time and apply Moore--Hodgson to select the maximum number of on-time recipients.
+\end{block}
+\src{Direct cumulative-service derivation; Moore [9]; Cheriyan et al. [10], Sec. 2, Theorem 2.}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: incremental group gain}
+For a recipient $i\in E_{g\ell}$, define the utility increase:
+\begin{equation}
+ \Delta U_i=U_{i\ell}-U_{i,\ell-1}
+ =\ln\!\left(\frac{S_{g\ell}}{S_{g,\ell-1}}\right).
+ \eqtag{21}
+\end{equation}
+The actual immediate gain of a nonempty feasible set is
+\begin{equation}
+ \boxed{\Delta J_{g\ell}=|A_{g\ell}|\ln\!\left(\frac{S_{g\ell}}{S_{g,\ell-1}}\right)
+ -\lambda_b\delta_{g\ell}.}
+ \eqtag{22}
+\end{equation}
+$|A_{g\ell}|$: number of selected recipients. $\Delta J_{g\ell}$: objective increase.
+\begin{itemize}
+\item Subtract (17) before and after accepting the group.
+\item Base completion times remain unchanged; predicted wastage remains zero.
+\item Every recipient gains the same positive utility; pay the shared fetch cost once.
+\end{itemize}
+\src{Derived by subtraction of (17) and (10); shared setup cost concept: Michel et al. [11], Eq. (1).}
+\end{frame}
+
+\begin{frame}{Mathematical formulation: greedy choice and updates}
+Let $\mathcal R_\ell$ be the remaining candidate groups with nonempty $A_{g\ell}$ at the current layer.
+\begin{equation}
+ g^*=\arg\max_{g\in\mathcal R_\ell}\Delta J_{g\ell}.
+ \eqtag{23}
+\end{equation}
+Choose $g^*$ only if $\mathcal R_\ell$ is nonempty and $\Delta J_{g^*\ell}>0$. Otherwise end this layer pass. Commit (20) for the selected recipients, then update
+\begin{align}
+ H&\leftarrow H+ p^{\bh}_{g^*\ell}\notag\\
+ T&\leftarrow\max(T,H)+\sum_{i\in A_{g^*\ell}}p^{\dl}_{i\ell}.
+ \eqtag{24}
+\end{align}
+$H$ in the second line is the updated backhaul end. Remove the chosen group from the current layer pass. Recompute all remaining groups using the new times.
+\src{Greedy selection adapted from EdgeDASH [1], Algorithm 2, lines 8--13. Updates follow directly from Eqs. (19--20).}
+\end{frame}
+
+\section{Proposed solution}
+
+\begin{frame}{Proposed solution: Group-Based Layered BUFF}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,
+ flowbox/.style={draw=Teal,fill=Pale,rounded corners=2pt,align=center,
+ text width=2.65cm,minimum height=1cm,font=\small},
+ arrow/.style={->,thick,draw=Navy}]
+\node[flowbox] (a) at (0,0) {Group identical\\requests};
+\node[flowbox] (b) at (3.45,0) {Schedule all\\base layers};
+\node[flowbox] (c) at (6.90,0) {Find feasible\\enhancement users};
+\node[flowbox] (d) at (6.90,-1.65) {Calculate actual\\group gain};
+\node[flowbox] (e) at (3.45,-1.65) {Select best positive\\group and update};
+\node[flowbox] (f) at (0,-1.65) {Next layer when\\no gain remains};
+\draw[arrow] (a)--(b);\draw[arrow] (b)--(c);\draw[arrow] (c)--(d);
+\draw[arrow] (d)--(e);\draw[arrow] (e)--(f);
+\draw[arrow,Teal,dashed] (e.north) -- ++(0,.27) -| (c.south west);
+\end{tikzpicture}
+\smallskip
+\begin{itemize}
+\item Moore--Hodgson selects feasible users within a group.
+\item Knapsack with Setups supports shared backhaul cost accounting.
+\item BUFF inspires greedy global selection and resource updates.
+\end{itemize}
+\src{EdgeDASH [1], Alg. 2; Moore [9]; Cheriyan et al. [10], Theorem 2; Michel et al. [11], Eq. (1).}
+\end{frame}
+
+\begin{frame}{Algorithm step 1: schedule mandatory base layers}
+\begin{enumerate}
+\item Group users requesting identical segments.
+\item Calculate the earliest deadline of each group using Eq. (18).
+\item Fetch missing base layers in deadline order.
+\item Transmit ready bases in earliest user deadline order.
+\item Record the base completion times and the shared link ends $H,T$.
+\end{enumerate}
+\begin{block}{Why first?}
+Enhancements must never delay a committed base. Late bases cause stalls according to Eq. (9) but cannot be skipped.
+\end{block}
+\src{Mathematical formulation, Eqs. (3), (9), (18); EdgeDASH [1], Sec. VII.}
+\end{frame}
+
+\begin{frame}{Algorithm step 2: compute group availability}
+For each candidate group, compute the earliest start using Eq. (19).
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+\fill[Muted!65] (0,1) rectangle (3,1.52);
+\fill[Teal!75] (3,1) rectangle (5.8,1.52);
+\node[white] at (1.5,1.26) {Previous downloads};
+\node[white] at (4.4,1.26) {Fetch layer};
+\node[anchor=east] at (-.12,1.26) {Backhaul};
+\fill[Muted!65] (0,0) rectangle (4.2,.52);
+\fill[Orange!22] (4.2,0) rectangle (5.8,.52);
+\fill[Teal!75] (5.8,0) rectangle (7.3,.52);
+\fill[Navy!85] (7.3,0) rectangle (8.8,.52);
+\node[white] at (2.1,.26) {Earlier wireless jobs};
+\node at (5,.26) {Wait};
+\node[white] at (6.55,.26) {User 1};
+\node[white] at (8.05,.26) {User 2};
+\node[anchor=east] at (-.12,.26) {Wireless};
+\draw[dashed,Teal,thick] (5.8,.52)--(5.8,1);
+\node[above] at (3,1.52) {$H$};
+\node[above] at (5.8,1.52) {$H'$};
+\node[below] at (4.2,0) {$T$};
+\node[below] at (5.8,0) {$t_{g\ell}$};
+\end{tikzpicture}
+\par\smallskip
+Wireless service starts when the data and the wireless link are both available.
+\src{EdgeDASH [1], Sec. VII, Case II; size-over-rate relation [5], Eq. (1).}
+\end{frame}
+
+\begin{frame}{Algorithm step 3: Moore--Hodgson user selection}
+Consider only users with the previous layer scheduled (eligible set $E_{g\ell}$).
+\begin{enumerate}
+\item Sort eligible users by increasing buffer deadline $B_i$.
+\item Add each user to the tentative wireless schedule.
+\item Check its completion time using Eq. (20).
+\item If the deadline fails, remove the user with the longest transmission time from the tentative subset.
+\item Return the remaining users in deadline order as $A_{g\ell}$.
+\end{enumerate}
+\begin{block}{Guarantee}
+The selected subset has the largest feasible number of on-time recipients for this candidate group and common start time. It maximizes the immediate group gain in Eq. (22).
+\end{block}
+\src{Moore [9]; Cheriyan et al. [10], Theorem 2. Global optimization is not guaranteed.}
+\end{frame}
+
+\begin{frame}{Algorithm example: selecting two feasible recipients}
+Assume the enhancement is available and the wireless link becomes free at $t_{g\ell}=1.0$ s.
+\begin{columns}[T,onlytextwidth]
+\column{.38\textwidth}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+User & Time (s) & Deadline (s)\\
+\midrule
+U1 & 0.5 & 1.6\\
+U2 & 0.4 & 1.8\\
+U3 & 0.2 & 1.9\\
+\bottomrule
+\end{tabular}
+\medskip
+
+\small U2 would finish at 1.9 s. Remove U1, which requires the longest service time.
+\column{.58\textwidth}
+\centering
+\begin{tikzpicture}[x=4.2cm,y=1cm,font=\scriptsize]
+\node[anchor=west,font=\small\bfseries] at (0,1.72) {Tentative};
+\fill[Muted] (0,1.05) rectangle (.5,1.5);
+\fill[Orange] (.5,1.05) rectangle (.9,1.5);
+\fill[BluePale] (.9,1.05) rectangle (1.1,1.5);
+\node[white] at (.25,1.275) {U1};
+\node[white] at (.7,1.275) {U2};
+\node at (1,1.275) {U3};
+\draw[Orange,dashed,thick] (.8,1.0)--(.8,1.57);
+\node[Orange,above] at (.8,1.57) {Deadline U2};
+\foreach \x/\v in {0/1.0,.5/1.5,.9/1.9,1.1/2.1}
+  \node[below] at (\x,1.05) {\v};
+\node[anchor=west,font=\small\bfseries] at (0,.39) {After removal};
+\fill[Teal] (0,-.24) rectangle (.4,.16);
+\fill[Navy] (.4,-.24) rectangle (.6,.16);
+\node[white] at (.2,-.04) {U2};
+\node[white] at (.5,-.04) {U3};
+\foreach \x/\v in {0/1.0,.4/1.4,.6/1.6}
+  \node[below] at (\x,-.24) {\v};
+\end{tikzpicture}
+\end{columns}
+\begin{block}{Result}
+$A_{g\ell}=\{\mathrm{U2},\mathrm{U3}\}$. Both enhancements arrive before their playback deadlines.
+\end{block}
+\src{Illustrative example applying Moore--Hodgson [9,10].}
+\end{frame}
+
+\begin{frame}{Algorithm steps 4--5: select across groups}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Compare feasible group gains}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Group & Example gain\\
+\midrule
+G1 & 1.2\\
+\textcolor{Teal}{\bfseries G2} & \textcolor{Teal}{\bfseries 2.1}\\
+G3 & 0.8\\
+\bottomrule
+\end{tabular}
+\medskip
+
+Calculate Eq. (22) and choose G2 by Eq. (23); this is an illustrative decision, not a measurement.
+\column{.48\textwidth}
+\highlight{Commit and recompute}
+\begin{itemize}
+\item Schedule the selected group's missing layer once.
+\item Send it to the feasible user subset.
+\item Update both link schedule ends using Eq. (24).
+\item Reevaluate G1 and G3 with remaining time.
+\end{itemize}
+\end{columns}
+\begin{block}{Resource competition}
+Gains and feasibility can change after every commitment. Groups are not optimized independently.
+\end{block}
+\src{Mathematical formulation, Eqs. (19--24); greedy principle adapted from EdgeDASH [1], Algorithm 2.}
+\end{frame}
+
+% Formal pseudocode, using the existing mathematical formulation.
+\begin{frame}{Algorithm 1: Group-Based Layered BUFF (1/2)}
+\small
+\textbf{Input:} requests $(g(i),B_i,C_i)$, layer sizes $s_{g\ell}$, cache state $x_{g\ell}$, link capacity $\Gamma_{\bh}$, $L$, $\lambda_b$.\par
+\textbf{Output:} selected layers $y_{i\ell}$ and backhaul/downlink schedules.
+\medskip
+
+\begin{tabular}{@{}r@{\quad}p{.89\textwidth}@{}}
+\toprule
+1 & Snapshot the cache and form groups $\mathcal I_g=\{i:g(i)=g\}$.\\
+2 & Set $H\gets0,\ T\gets0$, and $y_{i\ell}\gets0$ for all users/layers.\\
+3 & Compute $d_g=\min_{i\in\mathcal I_g}B_i$ using (18).\\
+4 & \textbf{for each} missing base $(g,0)$ in increasing $d_g$ \textbf{do}\\
+5 & \quad Append its fetch to the backhaul plan and update $H$.\\
+6 & \textbf{end for}\\
+7 & \textbf{while} any mandatory base is unscheduled \textbf{do}\\
+8 & \quad If no base is ready, advance $T$ to the next base release.\\
+9 & \quad Send the ready base with earliest $B_i$; update $T,T_{i0}$ and $y_{i0}\gets1$.\\
+10 & \textbf{end while}\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+Cache hits are ready at time zero. A missing base becomes ready when its fetch finishes. All base layers are scheduled, even if late.
+\src{Our base scheduling phase, Eqs. (3), (8), (9), (18); buffer-aware prioritization inspired by EdgeDASH [1], Sec. VII.}
+\end{frame}
+
+\begin{frame}{Algorithm 1: Group-Based Layered BUFF (2/2)}
+\footnotesize
+\begin{tabular}{@{}r@{\quad}p{.89\textwidth}@{}}
+\toprule
+11 & \textbf{for} $\ell=1,\ldots,L$ \textbf{do}\\
+12 & \quad Form the pending groups from eligible users $E_{g\ell}$.\\
+13 & \quad \textbf{while} pending groups remain \textbf{do}\\
+14 & \qquad \textbf{for each} pending group $g$ \textbf{do}\\
+15 & \qquad\quad Compute $\delta_{g\ell}$ and $t_{g\ell}$ using (6), (8), (19).\\
+16 & \qquad\quad $A_{g\ell}\gets\mathrm{FeasibleSubset}(E_{g\ell},\ell,t_{g\ell})$.\\
+17 & \qquad\quad If $A_{g\ell}\ne\varnothing$, compute $\Delta J_{g\ell}$ using (22).\\
+18 & \qquad \textbf{end for}\\
+19 & \qquad If no nonempty candidate has positive gain, \textbf{break}.\\
+20 & \qquad Select $g^*$ using (23). Commit its fetch and recipient schedule.\\
+21 & \qquad Set $y_{i\ell}\gets1$ for $i\in A_{g^*\ell}$ and update $H,T$ by (24).\\
+22 & \qquad Remove $g^*$ from the pending groups and recompute candidates.\\
+23 & \quad \textbf{end while}\\
+24 & \textbf{end for}\\
+25 & Execute the plan, stage selected data and update the persistent cache (LRU).\\
+26 & \textbf{return} selected layers and both transmission schedules.\\
+\bottomrule
+\end{tabular}
+\src{Our proposed greedy scheduling phase, Eqs. (19--24), inspired by EdgeDASH [1], Algorithm 2. FeasibleSubset is defined in Algorithm 2.}
+\end{frame}
+
+\begin{frame}{Algorithm 2: FeasibleSubset (Moore--Hodgson)}
+\small
+\textbf{Input:} eligible users $E_{g\ell}$, layer $\ell$, common start $t_{g\ell}$, deadlines $B_i$ and wireless service times $p^{\dl}_{i\ell}$.\par
+\textbf{Output:} maximum-cardinality on-time recipient set $A_{g\ell}$ in deadline order.
+\medskip
+
+\begin{tabular}{@{}r@{\quad}p{.89\textwidth}@{}}
+\toprule
+1 & Sort $E_{g\ell}$ by increasing $B_i$.\\
+2 & Set $A_{g\ell}\gets\varnothing$ and $w\gets0$.\\
+3 & \textbf{for each} user $i$ in sorted order \textbf{do}\\
+4 & \quad Insert $i$ into $A_{g\ell}$ and set $w\gets w+p^{\dl}_{i\ell}$.\\
+5 & \quad \textbf{if} $t_{g\ell}+w>B_i$ \textbf{then}\\
+6 & \qquad Let $j\gets\arg\max_{u\in A_{g\ell}}p^{\dl}_{u\ell}$.\\
+7 & \qquad Remove $j$ and set $w\gets w-p^{\dl}_{j\ell}$.\\
+8 & \quad \textbf{end if}\\
+9 & \textbf{end for}\\
+10 & \textbf{return} $A_{g\ell}$ in increasing $B_i$ order.\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+$w$: total service time of the retained users. A max-heap finds the longest service time efficiently.
+\src{Moore [9]; Cheriyan et al. [10], Theorem 2 (local optimality for a common start time); Eq. (20).}
+\end{frame}
+
+\begin{frame}{Scheduling complexity}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Operation count}
+\begin{itemize}
+\item Base scheduling: sorting and heaps over users/groups.
+\item At most $G$ group commitments per enhancement layer.
+\item In each round, evaluate at most $N$ users across all remaining groups.
+\item Each subset uses sorting and a max-heap.
+\end{itemize}
+\column{.48\textwidth}
+\highlight{Worst-case scheduling time}
+\[
+ O((N+LGN)\log(N+1))
+\]
+For fixed $L\ge1$:
+\[
+ O(GN\log(N+1)).
+\]
+\medskip
+Persistent cache operations add expected constant work per touch, insertion or individual eviction.
+\end{columns}
+\src{Direct operation count for Algorithms 1--2, excluding exact-rational arithmetic bit cost and catalogue/cache-state preparation.}
+\end{frame}
+
+\section{Worked example}
+
+\begin{frame}{Worked example: five users and three groups}
+\footnotesize
+\begin{columns}[T,onlytextwidth]
+\column{.56\textwidth}
+\highlight{User requests}
+\begin{tabular}{@{}clcrr@{}}
+\toprule
+User & Segment & Target & $B_i$ (s) & $C_i$ (Mbps)\\
+\midrule
+U1 & V1 & L2 & 3.00 & 4\\
+U2 & V1 & L3 & 4.00 & 4\\
+U3 & V2 & L2 & 3.25 & 4\\
+U4 & V2 & L3 & 3.75 & 4\\
+U5 & V3 & L3 & 4.50 & 4\\
+\bottomrule
+\end{tabular}
+\medskip
+
+$G1=\{U1,U2\}$, $G2=\{U3,U4\}$, $G3=\{U5\}$.
+\[
+\Gamma_{\bh}=4\text{ Mbps},\quad
+\lambda_b=0.05\text{ per Mbit}.
+\]
+\column{.40\textwidth}
+\highlight{Layer sizes (Mbit)}
+\begin{tabular}{@{}crrr@{}}
+\toprule
+Segment & L1 & L2 & L3\\
+\midrule
+V1 & \textcolor{Teal}{\textbf{2}} & 2 & 1\\
+V2 & 2 & \textcolor{Teal}{\textbf{1}} & 1\\
+V3 & 2 & 1 & 1\\
+\bottomrule
+\end{tabular}
+\medskip
+
+\textcolor{Teal}{\textbf{Teal}} marks cached layers.\par
+All segments play for 2 s.\par
+$\alpha=2.66$ per s; predicted $C_{\waste}=0$.
+\end{columns}
+\begin{block}{Quality labels for this example}
+L1, L2, L3 correspond to indices $\ell=0,1,2$. A strict target cap would restrict eligible layers accordingly. The current uncapped prototype produces the same result here.
+\end{block}
+\src{Illustrative inputs; synthetic example, not real network measurements. Assume enough buffer and temporary staging capacity.}
+\end{frame}
+
+\begin{frame}{Worked example: mandatory base layers}
+\small
+Group deadlines from (18): $d_{G1}=3$, $d_{G2}=3.25$, $d_{G3}=4.5$ s.
+\begin{columns}[T,onlytextwidth]
+\column{.45\textwidth}
+\highlight{Backhaul}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Fetch & Start (s) & End (s)\\
+\midrule
+G1 (cached) & -- & 0\\
+G2 & 0 & 0.5\\
+G3 & 0.5 & 1.0\\
+\bottomrule
+\end{tabular}
+\medskip
+
+Each missing base requires $2/4=0.5$ s.\par
+Backhaul ends at $H=1$ s.
+\column{.51\textwidth}
+\highlight{Downlink (ready-user EDF)}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+User & Start (s) & End (s) & $B_i$ (s)\\
+\midrule
+U1 & 0 & 0.5 & 3.0\\
+U3 & 0.5 & 1.0 & 3.25\\
+U4 & 1.0 & 1.5 & 3.75\\
+U2 & 1.5 & 2.0 & 4.0\\
+U5 & 2.0 & 2.5 & 4.5\\
+\bottomrule
+\end{tabular}
+\end{columns}
+\begin{block}{After all bases}
+$H=1.0$ s, $T=2.5$ s. Base traffic = 4 Mbit. Every base meets its deadline, so $T_i^{\stall}=0$ for all users.
+\end{block}
+\src{Algorithm 1, lines 1--10; Eqs. (8), (9), (18). Ready base downloads and downlink deliveries overlap.}
+\end{frame}
+
+\begin{frame}{Worked example: evaluate first enhancements}
+\footnotesize
+Current $H=1$ s and $T=2.5$ s. For each candidate, use (19) and (20) to find on-time recipients; compute its gain with (22).
+\smallskip
+
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Candidate & $\delta_{g1}$ (Mbit) & Fetch (s) & Service/user (s) & Start (s) & Completion times (s)\\
+\midrule
+G1 & 2 & 0.50 & 0.50 & 2.50 & U1: 3.00, U2: 3.50\\
+G2 & 0 & 0 & 0.25 & 2.50 & U3: 2.75, U4: 3.00\\
+G3 & 1 & 0.25 & 0.25 & 2.50 & U5: 2.75\\
+\bottomrule
+\end{tabular}
+\smallskip
+
+All candidates are individually feasible at this resource state.
+\begin{align*}
+\Delta J_{G1,1}&=2\ln(4/2)-0.05(2)=\highlight{1.2863}\\
+\Delta J_{G2,1}&=2\ln(3/2)-0=0.8109\\
+\Delta J_{G3,1}&=\ln(3/2)-0.05(1)=0.3555
+\end{align*}
+\begin{block}{Select G1}
+Commit U1 and U2. Update $H\gets1.5$ and $T\gets\max(2.5,1.5)+1=3.5$ s.
+\end{block}
+\src{Algorithm 1, lines 14--22; Eqs. (19)--(24). These are alternative plans at the same initial state, not simultaneous transmissions.}
+\end{frame}
+
+\begin{frame}{Worked example: reevaluate remaining groups}
+\footnotesize
+After G1 is committed, $H=1.5$ and $T=3.5$ s.
+\begin{columns}[T,onlytextwidth]
+\column{.51\textwidth}
+\highlight{G2: Moore--Hodgson}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+User & Finish & Deadline & Decision\\
+\midrule
+U3 & 3.75 & 3.25 & Reject\\
+U4$^*$ & 3.75 & 3.75 & Keep\\
+\bottomrule
+\end{tabular}
+\medskip
+
+$^*$After removing U3, calculate U4's finish from 3.5 s.\par
+$A_{G2,1}=\{U4\}$ and
+\[
+\Delta J_{G2,1}=\ln(3/2)=0.4055.
+\]
+\column{.45\textwidth}
+\highlight{Compare updated candidates}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Group & Before & Now\\
+\midrule
+\textcolor{Teal}{\textbf{G2}} & 0.8109 & \textcolor{Teal}{\textbf{0.4055}}\\
+G3 & 0.3555 & 0.3555\\
+\bottomrule
+\end{tabular}
+\medskip
+
+G2 wins. Its layer is cached, so $H=1.5$ and $T=3.75$ s after U4 finishes.
+\end{columns}
+\begin{block}{Reevaluate G3 again}
+Fetch the 1 Mbit layer and send it to U5. Finish at $\max(3.75,1.75)+0.25=4$ s, before its 4.5 s deadline. End of L2 pass: $H=1.75$, $T=4.0$ s.
+\end{block}
+\src{Algorithms 1--2; Eqs. (19)--(24). G2 loses one recipient because G1 consumed wireless time. U3 keeps its base.}
+\end{frame}
+
+\begin{frame}{Worked example: evaluate second enhancements}
+\footnotesize
+At the start of the L3 pass, $H=1.75$ s and $T=4$ s. All three second enhancement objects are missing, each 1 Mbit.
+\[
+ t_{g2}=\max(4,1.75+1/4)=4\text{ s},\quad
+ p^{\dl}_{i2}=1/4=0.25\text{ s}.
+\]
+\begin{center}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Group & Eligible user & Finish (s) & Deadline (s) & Decision\\
+\midrule
+G1 & U2 & 4.25 & 4.00 & Reject\\
+G2 & U4 & 4.25 & 3.75 & Reject\\
+G3 & U5 & 4.25 & 4.50 & \textcolor{Teal}{\textbf{Keep}}\\
+\bottomrule
+\end{tabular}
+\end{center}
+U1 already meets its L2 target (and has no remaining deadline time); U3 lacks the first enhancement.
+\[
+ \Delta J_{G3,2}=\ln(4/3)-0.05=0.2377>0.
+\]
+\begin{block}{Commit G3}
+Final $H=2.0$ s and $T=4.25$ s. All mandatory bases and every selected enhancement meet their deadlines in this example.
+\end{block}
+\src{Algorithm 1; Eqs. (3), (19)--(24). U2 and U4 keep L2 when their L3 upgrades fail the deadline.}
+\end{frame}
+
+\begin{frame}{Worked example: complete transmission schedule}
+\centering
+\begin{tikzpicture}[x=2.52cm,y=1cm,font=\scriptsize]
+\foreach \x in {0,.5,1,1.5,2,2.5,3,3.5,4}{
+ \draw[gray!25] (\x,.02)--(\x,2.1);
+ \node[below] at (\x,.02) {\x};
+}
+\draw[gray!25] (4.25,.02)--(4.25,2.1);
+\node[below] at (4.25,-.25) {4.25};
+\node[anchor=east] at (-.06,1.65) {Backhaul};
+\node[anchor=east] at (-.06,.65) {Wireless};
+\foreach \a/\b/\c/\v in {0/.5/ExB/G2:0,.5/1/ExC/G3:0,1/1.5/ExA/G1:1,1.5/1.75/ExC/1,1.75/2/ExC/2}{
+ \fill[\c] (\a,1.38) rectangle (\b,1.92);
+ \draw[white] (\a,1.38) rectangle (\b,1.92);
+ \node[white] at ({(\a+\b)/2},1.65) {\v};
+}
+\fill[BluePale] (2,1.38) rectangle (4.25,1.92);
+\node at (3.125,1.65) {Free after 2.0 s};
+\foreach \a/\b/\c/\v in {0/.5/ExA/U1,.5/1/ExB/U3,1/1.5/ExB/U4,1.5/2/ExA/U2,2/2.5/ExC/U5,2.5/3/ExA/U1,3/3.5/ExA/U2,3.5/3.75/ExB/U4,3.75/4/ExC/U5,4/4.25/ExC/U5}{
+ \fill[\c] (\a,.38) rectangle (\b,.92);
+ \draw[white] (\a,.38) rectangle (\b,.92);
+ \node[white] at ({(\a+\b)/2},.65) {\v};
+}
+\draw[dashed,Navy] (2.5,.25)--(2.5,1.02);
+\draw[dashed,Navy] (4,.25)--(4,1.02);
+
+\node at (1.25,-.50) {Base (index 0)};
+\node at (3.25,-.50) {L2 (index 1)};
+\node[anchor=west] at (4.0,-.83) {L3};
+\node[below] at (2.15,-.88) {Time (s)};
+\end{tikzpicture}
+\par\medskip
+{\small \textcolor{ExA}{\textbf{G1 (V1)}}\quad\textcolor{ExB}{\textbf{G2 (V2)}}\quad\textcolor{ExC}{\textbf{G3 (V3)}}}
+\par\smallskip
+The last two backhaul blocks are G3 layers 1 and 2 (L2 and L3). Cache hits need no backhaul interval. The plan uses both links concurrently without same-link overlap.
+\src{Synthetic schedule reproduced with the current Python scheduler. All times match the worked calculations.}
+\end{frame}
+
+\begin{frame}{Worked example: final quality and objective}
+\footnotesize
+\begin{columns}[T,onlytextwidth]
+\column{.51\textwidth}
+\highlight{User outcomes}
+\begin{tabular}{@{}lccrr@{}}
+\toprule
+User & Target & Final & Stall (s) & $Q_i$\\
+\midrule
+U1 & L2 & L2 & 0 & 0.6931\\
+U2 & L3 & L2 & 0 & 0.6931\\
+U3 & L2 & L1 & 0 & 0.0000\\
+U4 & L3 & L2 & 0 & 0.4055\\
+U5 & L3 & L3 & 0 & 0.6931\\
+\midrule
+Total & & & 0 & 2.4849\\
+\bottomrule
+\end{tabular}
+\column{.45\textwidth}
+\highlight{Backhaul accounting (Mbit)}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Fetched layer & Size\\
+\midrule
+V2 and V3 bases & 4\\
+V1 first enhancement & 2\\
+V3 first enhancement & 1\\
+V3 second enhancement & 1\\
+\midrule
+Total & 8\\
+\bottomrule
+\end{tabular}
+\end{columns}
+\begin{block}{Final objective, Eq. (17)}
+\[
+ J=2.4849-0.05(8)-\lambda_w(0)=\boxed{2.0849}.
+\]
+Every user receives playable video. The five fetched objects are candidates for cache admission subject to the LRU capacity rule.
+\end{block}
+\src{Synthetic example verified by the Python scheduler; Eqs. (9)--(11), (15)--(17). Values are rounded to four decimal places.}
+\end{frame}
+
+\section{Validation and conclusion}
+
+\begin{frame}{Synthetic validation of the revised algorithm}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\highlight{Feasibility and selection}
+\small
+\begin{tabular}{@{}p{.65\columnwidth}r@{}}
+\toprule
+Check & Passed\\
+\midrule
+Moore--Hodgson vs. exhaustive subsets & 1000/1000\\
+Random schedule feasibility & 1000/1000\\
+Targeted edge cases & 12/12\\
+Greedy selection audit & 300/300\\
+\bottomrule
+\end{tabular}
+\column{.49\textwidth}
+\highlight{Matches restricted exhaustive search}
+\begin{tikzpicture}[x=4.1cm,y=1cm,font=\small]
+\node[anchor=west] at (0,1.64) {Fixed EDF base schedule};
+\fill[BluePale] (0,1.0) rectangle (1,1.47);
+\fill[Teal] (0,1.0) rectangle (.95667,1.47);
+\node[white,anchor=west] at (.03,1.235) {287/300 (95.7\%)};
+\node[anchor=west] at (0,.64) {All base orders, base-first};
+\fill[BluePale] (0,0) rectangle (1,.47);
+\fill[Teal] (0,0) rectangle (.95,.47);
+\node[white,anchor=west] at (.03,.235) {76/80 (95.0\%)};
+\end{tikzpicture}
+\end{columns}
+\begin{block}{Interpretation}
+Tests use small synthetic batches for the exhaustive comparison (serial links and global base-first). These match rates are not a general optimality guarantee.
+\end{block}
+\src{Revised Group-Based Layered BUFF synthetic validation (fixed cache). No real network measurements.}
+\end{frame}
+
+\begin{frame}{LRU cache management: implementation check}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.57\textwidth}
+\highlight{Illustrative repeated requests}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Batch & Segment & Backhaul (Mbit)& Cache (Mbit)\\
+\midrule
+1 & A & 5 & 5/5\\
+2 & A & 0 & 5/5\\
+3 & B & 5 & 5/5\\
+4 & A & 5 & 5/5\\
+\bottomrule
+\end{tabular}
+\medskip
+
+Each segment has layers of 2, 1 and 2 Mbit; two users request the full quality in each batch. Cache capacity is 5 Mbit (illustrative).
+\column{.39\textwidth}
+\highlight{Observed behavior}
+\begin{itemize}
+\item Repeat A: no new origin traffic.
+\item B evicts A's layers.
+\item Return to A: fetch again.
+\item Capacity is never exceeded.
+\end{itemize}
+\end{columns}
+\begin{block}{Testing scope}
+Targeted LRU, repeated-hit, oversized-object and 600 randomized batch checks passed. This is a metadata and schedule simulation.
+\end{block}
+\src{Our Layered BUFF with persistent LRU simulation; synthetic validation. Not a comparative performance experiment.}
+\end{frame}
+
+\begin{frame}{Initial experiment parameters and next steps}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\highlight{Starting values (not calibrated)}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameter & Value\\
+\midrule
+$N$ & 10 users\\
+$\Gamma_{\bh}$ & 20 Mbps\\
+$\tau_i$ & 2 s\\
+$B_{\max}$ & 15 s\\
+$L$ & 2 enhancements\\
+$\alpha$ & 2.66 per s\\
+$\lambda_b$ & 0.05 per Mbit (example)\\
+$M,\lambda_w$ & Experiment variables\\
+\bottomrule
+\end{tabular}
+\column{.48\textwidth}
+\highlight{Remaining work}
+\begin{itemize}
+\item Compare original EdgeDASH and layered BUFF under matched conditions.
+\item Vary cache capacity, users and bandwidth.
+\item Calibrate penalties and measure actual wastage.
+\item Evaluate overlapping batches and variable rates in a more realistic simulator.
+\end{itemize}
+\end{columns}
+\src{EdgeDASH [1], Sec. VIII-A (network and buffer starting settings); Pensieve [6], Table 1 (log-QoE stall penalty); remaining values are initial choices.}
+\end{frame}
+
+\begin{frame}{Conclusion and limitations}
+\highlight{Completed work}
+\begin{itemize}
+\item System model for layer-level caching with LRU and shared layer requests.
+\item Literature-supported QoE, traffic and deadline formulation; explicit schedule derivations.
+\item Group-Based Layered BUFF with locally optimal feasible recipient selection and global greedy updates.
+\item Preliminary synthetic feasibility and cache tests.
+\end{itemize}
+\begin{block}{Limitations}
+The full greedy schedule is not globally optimal. Global base-first service can delay enhancements, constant rates simplify the network, and predicted wastage is zero. Comparative performance and real-world gains remain to be demonstrated.
+\end{block}
+\end{frame}
+
+\section{References}
+
+\begin{frame}{References: system model}
+\footnotesize
+\begin{enumerate}
+\setlength{\itemsep}{3pt}
+\item[{[1]}] S. Bayhan, S. Maghsudi and A. Zubow. EdgeDASH: Exploiting Network-Assisted Adaptive Video Streaming for Edge Caching. \emph{IEEE TNSM}, 18(2), pp. 1732--1745, 2021.
+\item[{[2]}] A. Elgabli et al. LBP: Robust Rate Adaptation Algorithm for SVC Video Streaming. \emph{IEEE/ACM ToN}, 2018.
+\item[{[3]}] S. A. Hosseini et al. SVC-Based Multi-User Streamloading for Wireless Networks. \emph{IEEE JSAC}, 34(8), 2016.
+\item[{[4]}] E. Recayte. Cache Placement Optimization for Layered Video Content. \emph{GLOBECOM Workshops}, 2023.
+\item[{[5]}] X. Yin et al. A Control-Theoretic Approach for Dynamic Adaptive Video Streaming over HTTP. \emph{ACM SIGCOMM}, 2015.
+\item[{[6]}] H. Mao, R. Netravali and M. Alizadeh. Neural Adaptive Video Streaming with Pensieve. \emph{ACM SIGCOMM}, 2017.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{References: objective and scheduling}
+\footnotesize
+\begin{enumerate}
+\setlength{\itemsep}{5pt}
+\item[{[7]}] G. Zhang et al. Post-Streaming Wastage Analysis: A Data Wastage Aware Framework in Mobile Video Streaming. \emph{IEEE TMC}, 22(1), 2023.
+\item[{[8]}] A. Mehrabi, M. Siekkinen and A. Yl\"a-J\"a\"aski. QoE-Traffic Optimization Through Collaborative Edge Caching in Adaptive Mobile Video Streaming. \emph{IEEE Access}, 6, 2018.
+\item[{[9]}] J. M. Moore. An n Job, One Machine Sequencing Algorithm for Minimizing the Number of Late Jobs. \emph{Management Science}, 15(1), 1968.
+\item[{[10]}] J. Cheriyan, R. Ravi and M. Skutella. A Simple Proof of the Moore-Hodgson Algorithm for Minimizing the Number of Late Jobs. \emph{Operations Research Letters}, 49(6), 842--843, 2021.
+\item[{[11]}] S. Michel, N. Perrot and F. Vanderbeck. Knapsack Problems with Setups. \emph{European Journal of Operational Research}, 196(3), 909--918, 2009.
+\end{enumerate}
+\end{frame}
+
+\end{document}

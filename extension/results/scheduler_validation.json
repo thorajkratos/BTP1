@@ -1,0 +1,142 @@
+{
+  "local_mh_cases": 1000,
+  "targeted": {
+    "all_cached": {
+      "levels": [
+        2,
+        2
+      ],
+      "traffic": 0.0,
+      "stall": 0.0,
+      "score": 2.1972245773362196,
+      "exact": 2.197224577336219
+    },
+    "all_uncached": {
+      "levels": [
+        2,
+        2
+      ],
+      "traffic": 3.0,
+      "stall": 0.0,
+      "score": 2.0472245773362197,
+      "exact": 2.0472245773362197
+    },
+    "tight_deadline": {
+      "levels": [
+        0
+      ],
+      "traffic": 0.0,
+      "stall": 0.0,
+      "score": 0.0,
+      "exact": -0.0
+    },
+    "unavoidable_stall": {
+      "levels": [
+        0,
+        0
+      ],
+      "traffic": 2.0,
+      "stall": 6.9,
+      "score": -18.454000000000004,
+      "exact": -18.454000000000004
+    },
+    "exact_deadline": {
+      "levels": [
+        1
+      ],
+      "traffic": 0.0,
+      "stall": 0.0,
+      "score": 0.6931471805599453,
+      "exact": 0.6931471805599453
+    },
+    "shared_bundle": {
+      "levels": [
+        1,
+        1,
+        1
+      ],
+      "traffic": 1.0,
+      "stall": 0.0,
+      "score": 1.1794415416798358,
+      "exact": 1.1794415416798358
+    },
+    "unprofitable_bundle": {
+      "levels": [
+        0
+      ],
+      "traffic": 0.0,
+      "stall": 0.0,
+      "score": 0.0,
+      "exact": -0.0
+    },
+    "dependency": {
+      "levels": [
+        0
+      ],
+      "traffic": 0.0,
+      "stall": 0.0,
+      "score": 0.0,
+      "exact": -0.0
+    },
+    "no_enhancement": {
+      "levels": [
+        0
+      ],
+      "traffic": 2.0,
+      "stall": 0.0,
+      "score": -0.1,
+      "exact": -0.1
+    },
+    "cross_group_contention": {
+      "levels": [
+        1,
+        0
+      ],
+      "traffic": 2.0,
+      "stall": 0.0,
+      "score": 0.9986122886681098,
+      "exact": 0.9986122886681098
+    },
+    "global_counterexample": {
+      "levels": [
+        1,
+        0,
+        0
+      ],
+      "traffic": 0.0,
+      "stall": 0.0,
+      "score": 1.0986122886681098,
+      "exact": 1.3862943611198906
+    },
+    "mixed_layer_counts": {
+      "levels": [
+        2,
+        0,
+        2
+      ],
+      "traffic": 3.5,
+      "stall": 0.0,
+      "score": 2.468511679964639,
+      "exact": 2.468511679964639
+    }
+  },
+  "random_feasibility_cases": 1000,
+  "fixed_edf_exact": {
+    "cases": 300,
+    "exact_matches": 287,
+    "oracle_nodes": 26450,
+    "positive_opportunity_cases": 180,
+    "mean_gain_fraction": 0.9791862452389839,
+    "max_gap": 1.6051701859880916,
+    "mean_gap": 0.02267793090747095,
+    "greedy_rule_audit_passed": 300
+  },
+  "all_base_orders_exact": {
+    "cases": 80,
+    "exact_matches": 76,
+    "oracle_nodes": 4936,
+    "base_order_pairs": 269,
+    "mean_gap": 0.024424016194088058,
+    "max_gap": 0.810930216216329
+  }
+}

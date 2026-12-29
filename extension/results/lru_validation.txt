@@ -1,0 +1,1 @@
+Targeted LRU, repeated hits, oversized objects and 600 random batches passed.
